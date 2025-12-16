@@ -1,0 +1,218 @@
+/* styles.css — version réparatrice pour popup Chrome */
+
+:root {
+    --popup-width: 380px;
+    --popup-max-height: 720px;
+    --bg: #f8f9fa;
+    --primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* reset minimal */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+/* ensure popup sizing and scrolling */
+html,
+body {
+    width: var(--popup-width);
+    max-width: var(--popup-width);
+    max-height: var(--popup-max-height);
+    overflow: auto;
+    /* important: allow scroll instead of huge blank area */
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    color: #2c3e50;
+}
+
+/* app container */
+#app {
+    display: block;
+    width: 100%;
+    padding: 12px;
+}
+
+/* views */
+.view {
+    display: block;
+    width: 100%;
+    padding: 12px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* header */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.header h1 {
+    font-size: 18px;
+    margin: 0;
+}
+
+.subtitle {
+    color: #6c757d;
+    font-size: 12px;
+}
+
+/* login card */
+#loginView {
+    background: var(--primary);
+    color: white;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+#loginForm {
+    background: #fff;
+    color: #222;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+}
+
+/* form */
+.form-group {
+    margin-bottom: 10px;
+}
+
+.form-group label {
+    display: block;
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: #495057;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #e2e6ea;
+    border-radius: 6px;
+    font-size: 14px;
+    background: #fff;
+}
+
+/* readonly style */
+input[readonly] {
+    background: #f1f3f5;
+}
+
+/* buttons */
+.btn {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-primary {
+    background: #4f46e5;
+    color: #fff;
+    font-weight: 600;
+}
+
+.btn-icon {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+/* messages */
+.error-message,
+.success-message,
+.info-message {
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.error-message {
+    background: #fdecea;
+    color: #842029;
+    border-left: 4px solid #dc3545;
+}
+
+.success-message {
+    background: #ecfdf5;
+    color: #065f46;
+    border-left: 4px solid #10b981;
+}
+
+.info-message {
+    background: #e6f7ff;
+    color: #0c5460;
+    border-left: 4px solid #17a2b8;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+/* status / info box */
+.status-box,
+.info-box {
+    background: #fff;
+    padding: 10px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    margin-top: 8px;
+}
+
+/* spinner simple */
+.loading {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: #6c757d;
+}
+
+.spinner {
+    display: inline-block;
+    transform-origin: center;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ensure popup never collapses to a single tiny column */
+#app,
+.view,
+#loginForm {
+    min-width: 260px;
+}
+
+/* small screens */
+@media (max-width: 400px) {
+
+    html,
+    body {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    #app {
+        padding: 10px;
+    }
+}

@@ -1,0 +1,166 @@
+{
+  "sites": {
+    "mangadex.org": {
+      "name": "MangaDex",
+      "titleSelector": ".manga-title, [class*='title']",
+      "chapterSelector": ".chapter-title, [class*='chapter']",
+      "urlPattern": "/chapter/([a-f0-9-]+)"
+    },
+    "webtoons.com": {
+      "name": "Webtoons",
+      "titleSelector": ".subj, .info .subj",
+      "chapterSelector": "._episodeTitle, .subj_episode",
+      "urlPattern": "/episode/(\\d+)"
+    },
+    "asurascans.com": {
+      "name": "Asura Scans",
+      "titleSelector": ".entry-title, .allc a",
+      "chapterSelector": ".entry-title, .chapterdate",
+      "urlPattern": "/chapter-(\\d+)"
+    },
+    "reaperscans.com": {
+      "name": "Reaper Scans",
+      "titleSelector": ".series-name, h1.entry-title",
+      "chapterSelector": ".chapter-title, .chapter-release-date",
+      "urlPattern": "/chapter-(\\d+)"
+    },
+    "flamescans.org": {
+      "name": "Flame Scans",
+      "titleSelector": ".post-title h1, .series-title",
+      "chapterSelector": ".chapter-heading, .chapter-title",
+      "urlPattern": "/chapter-(\\d+)"
+    },
+    "mangakakalot.com": {
+      "name": "Mangakakalot",
+      "titleSelector": ".manga-info-text h1, .story-info-right h1",
+      "chapterSelector": ".chapter-list .row span a",
+      "urlPattern": "/chapter_(\\d+)"
+    },
+    "manganato.com": {
+      "name": "Manganato",
+      "titleSelector": ".story-info-right h1, .panel-story-info h1",
+      "chapterSelector": ".panel-chapter-list .chapter-name",
+      "urlPattern": "/chapter-(\\d+)"
+    },
+    "tcbscans.com": {
+      "name": "TCB Scans",
+      "titleSelector": ".font-bold.text-3xl, h1",
+      "chapterSelector": ".text-2xl, .chapter-title",
+      "urlPattern": "/chapters/(\\d+)"
+    },
+    "readm.org": {
+      "name": "ReadM",
+      "titleSelector": ".series-name h1, .page-title",
+      "chapterSelector": ".chapter-title, .episodes-title",
+      "urlPattern": "/manga/[^/]+/(\\d+)"
+    },
+    "mangapark.net": {
+      "name": "MangaPark",
+      "titleSelector": ".hd .item-title, h1",
+      "chapterSelector": ".chapter-title, .stream-title",
+      "urlPattern": "/chapter-(\\d+)"
+    },
+    "bato.to": {
+      "name": "Bato",
+      "titleSelector": ".item-title, .title",
+      "chapterSelector": ".chapt, .chapter-title",
+      "urlPattern": "/chapter/(\\d+)"
+    },
+    "mangareader.to": {
+      "name": "MangaReader",
+      "titleSelector": ".manga-name, h2.manga-name",
+      "chapterSelector": ".chapter-title, #chapter-heading",
+      "urlPattern": "/read/[^/]+/[^/]+/chapter-(\\d+)"
+    },
+    "manhwaclan.com": {
+      "name": "Manhwa Clan",
+      "titleSelector": ".post-title h1, .series-title",
+      "chapterSelector": ".chapter-title, h1.chapter",
+      "urlPattern": "/chapter-(\\d+)"
+    },
+    "zeroscans.com": {
+      "name": "Zero Scans",
+      "titleSelector": ".series-title, h1.title",
+      "chapterSelector": ".chapter-title, .chapter-heading",
+      "urlPattern": "/chapter-(\\d+)"
+    },
+    "luminousscans.com": {
+      "name": "Luminous Scans",
+      "titleSelector": ".entry-title, .series-title",
+      "chapterSelector": ".chapter-title, .current-chapter",
+      "urlPattern": "/chapter-(\\d+)"
+    }
+  },
+  "defaultSelectors": {
+    "title": [
+      "meta[property='og:title']",
+      "meta[name='title']",
+      "h1",
+      "h2",
+      ".title",
+      ".series-title",
+      ".manga-title",
+      ".manhwa-title",
+      ".comic-title",
+      ".webtoon-title"
+    ],
+    "chapter": [
+      ".chapter-title",
+      ".chapter-number",
+      ".current-chapter",
+      "[data-chapter]",
+      "[class*='chapter']"
+    ]
+  },
+  "detectionRules": {
+    "titlePatterns": [
+      "(?:manga|manhwa|manhua|webtoon|comic):\\s*(.+?)(?:\\s*[-–]|$)",
+      "^(.+?)\\s*[-–]\\s*(?:chapter|ch\\.?|chapitre|episode|ep\\.?)\\s*\\d+",
+      "^(.+?)\\s*#\\d+"
+    ],
+    "chapterPatterns": [
+      "chapter[-_\\s]*(\\d+(?:\\.\\d+)?)",
+      "ch\\.?[-_\\s]*(\\d+(?:\\.\\d+)?)",
+      "chapitre[-_\\s]*(\\d+(?:\\.\\d+)?)",
+      "episode[-_\\s]*(\\d+(?:\\.\\d+)?)",
+      "ep\\.?[-_\\s]*(\\d+(?:\\.\\d+)?)",
+      "#(\\d+(?:\\.\\d+)?)"
+    ],
+    "urlPatterns": [
+      "/chapter[-_](\\d+(?:\\.\\d+)?)",
+      "/ch[-_](\\d+(?:\\.\\d+)?)",
+      "/chapitre[-_](\\d+(?:\\.\\d+)?)",
+      "/episode[-_](\\d+(?:\\.\\d+)?)",
+      "/ep[-_](\\d+(?:\\.\\d+)?)",
+      "/(\\d+)(?:/|$)"
+    ]
+  },
+  "ignoredWords": {
+    "title": [
+      "chapter",
+      "ch.",
+      "chapitre",
+      "episode",
+      "ep.",
+      "read online",
+      "online",
+      "free",
+      "manga",
+      "manhwa",
+      "manhua"
+    ],
+    "chapter": [
+      "chapter",
+      "ch.",
+      "chapitre",
+      "episode",
+      "ep."
+    ]
+  },
+  "confidence": {
+    "high": ["json-ld", "custom-selector", "og-meta"],
+    "medium": ["meta-tag", "css-selector", "h1"],
+    "low": ["h2", "url-pattern"],
+    "very-low": ["document-title"]
+  }
+}

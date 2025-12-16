@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mezame</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+    <div id="app">
+        <div id="loginView" class="view">
+            <div class="header">
+                <h1>Mezame</h1>
+                <p class="subtitle">Connexion</p>
+            </div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="identifier">Email ou Nom d'utilisateur</label>
+                    <input type="text" id="identifier" name="identifier" required placeholder="Email ou username" />
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Mot de passe</label>
+                    <input type="password" id="password" name="password" required placeholder="••••••••" />
+                </div>
+
+                <div id="loginError" class="error-message hidden" role="alert"></div>
+                <button type="submit" id="loginBtn" class="btn btn-primary">Se connecter</button>
+            </form>
+        </div>
+
+        <div id="mainView" class="view hidden">
+            <div class="header">
+                <h1>Mezame</h1>
+                <button id="logoutBtn" class="btn-icon" title="Déconnexion">⏏</button>
+            </div>
+
+            <div id="detectionStatus" class="status-box hidden">
+                <div class="loading"><span class="spinner">⏳</span><span>Détection en cours...</span></div>
+            </div>
+
+            <div id="manhwaInfo" class="info-box hidden">
+                <div class="form-group">
+                    <label for="manhwaTitle">Titre du Manhwa</label>
+                    <input type="text" id="manhwaTitle" placeholder="Titre détecté" />
+                </div>
+
+                <div class="form-group">
+                    <label for="chapterNumber">Chapitre</label>
+                    <input type="text" id="chapterNumber" placeholder="Numéro ou slug" />
+                </div>
+
+                <div class="form-group">
+                    <label for="currentUrl">URL actuelle</label>
+                    <input type="text" id="currentUrl" readonly />
+                </div>
+
+                <div id="manhwaId" data-id="" class="hidden"></div>
+
+                <div id="errorMessage" class="error-message hidden" role="alert"></div>
+                <div id="successMessage" class="success-message hidden" role="status"></div>
+
+                <button id="checkpointBtn" class="btn btn-primary">📍 Check-Point</button>
+            </div>
+
+            <div id="offlineQueue" class="info-message hidden">
+                <span>📦</span> <span id="queueCount">0</span> checkpoint(s) en attente
+            </div>
+        </div>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,38 @@
+/* popup.css */
+body {
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    width: 320px;
+    padding: 8px;
+}
+
+#status {
+    margin-bottom: 8px;
+}
+
+.actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 8px;
+}
+
+button {
+    padding: 6px 8px;
+    cursor: pointer;
+}
+
+h4 {
+    margin: 8px 0 4px 0;
+}
+
+#candidatesForm {
+    max-height: 200px;
+    overflow: auto;
+    border: 1px solid #eee;
+    padding: 6px;
+}
+
+label {
+    display: block;
+    margin: 6px 0;
+}
