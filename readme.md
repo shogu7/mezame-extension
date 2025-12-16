@@ -1,47 +1,44 @@
-Manhwa Progress Saver — extension (Manifest V3)
-==============================================
+# Manhwa Progress Saver — Extension (Manifest V3)
 
-Installation en mode développeur (Chrome / Edge / Brave / Firefox (compatible MV3 support)):
-1. Copiez le dossier de l'extension sur votre machine.
-2. Ouvrez chrome://extensions (ou edge://extensions).
-3. Activez "Mode développeur".
-4. Cliquez sur "Charger l’extension non empaquetée" et sélectionnez le dossier.
+### Developer Mode Installation (Chrome / Edge / Brave / Firefox MV3 compatible)
+1. Copy the extension folder to your computer.  
+2. Open `chrome://extensions` (or `edge://extensions`).  
+3. Enable **Developer mode**.  
+4. Click **Load unpacked** and select the folder.
 
-Fichiers fournis
-- manifest.json
-- content.js
-- background.js
-- popup.html
-- popup.js
-- utils.js (helpers)
-- constants.js (API_BASE)
-- README
+### Provided Files
+- `manifest.json`  
+- `content.js`  
+- `background.js`  
+- `popup.html`  
+- `popup.js`  
+- `utils.js` (helper functions)  
+- `constants.js` (`API_BASE`)  
+- `README`
 
-Configuration API
-- Le code utilise `API_BASE` défini dans constants.js et dans popup/background. Par défaut :
-  `http://localhost:4000/api/`
-- Si votre API est accessible à une autre URL (ex: https://api.mondomaine.tld/api/), remplacez la valeur de API_BASE dans constants.js et dans popup.js/background.js.
+### API Configuration
+- The code uses `API_BASE` defined in `constants.js` and in `popup.js`/`background.js`. By default:  
+- If your API is hosted elsewhere (e.g., `https://api.mydomain.com/api/`), update `API_BASE` in `constants.js` and in `popup.js` / `background.js`.
 
-Endpoints attendus (conformes à votre backend fourni)
-- POST ${API_BASE}auth/login  -> body { identifier, password } -> response { ok:true, token }
-- GET ${API_BASE}manhwa -> retourne un tableau de manhwa (fallback search)
-- POST ${API_BASE}user/library -> body { manhwa_id, current_chapter, status }
+### Expected Endpoints (matching the provided backend)
+- `POST ${API_BASE}auth/login` → body `{ identifier, password }` → response `{ ok: true, token }`  
+- `GET ${API_BASE}manhwa` → returns an array of manhwa (fallback search)  
+- `POST ${API_BASE}user/library` → body `{ manhwa_id, current_chapter, status }`  
 
-Recherche / matching
-- Si votre backend expose `GET /api/manhwa/search?q=...`, vous pouvez adapter background.js pour appeler directement ce endpoint.
-- Sinon l'extension fait `GET /api/manhwa` et applique un fuzzy match local (token intersection + heuristique) pour proposer des correspondances.
+### Search / Matching
+- If your backend provides `GET /api/manhwa/search?q=...`, you can modify `background.js` to call that endpoint directly.  
+- Otherwise, the extension fetches `GET /api/manhwa` and applies a local fuzzy match (token intersection + heuristic) to suggest matches.
 
-CORS
-- Pour permettre les requêtes depuis l’extension, configurez le CORS sur le backend:
-  - Exemple (Express + cors): 
-    `app.use(cors({ origin: true, credentials: true }));`
-  - Ou ajouter `Access-Control-Allow-Origin: *` pour tests locaux.
+### CORS
+- To allow requests from the extension, configure CORS on your backend:  
+- Example (Express + cors): `app.use(cors({ origin: true, credentials: true }));`  
+- Or add `Access-Control-Allow-Origin: *` for local testing.
 
-Sécurité
-- Le JWT est stocké dans `chrome.storage.local` (non accessible aux pages web).
-- En cas de 401 lors d'un appel, l'extension supprime le token et demande une reconnection.
+### Security
+- JWTs are stored in `chrome.storage.local` (not accessible to web pages).  
+- If a 401 error occurs, the extension removes the token and prompts for re-login.
 
-Conseils d'évolution
-- Remplacer le simple score par Levenshtein si besoin (npm package côté build).
-- Limiter host_permissions en production aux domaines de sites de lecture que vous souhaitez supporter.
-- Ajouter un fichier `sites.js` avec règles DOM spécifiques par domaine pour améliorer l'extraction.
+### Development Tips
+- Consider replacing the simple scoring with Levenshtein distance if needed (npm package at build time).  
+- Limit `host_permissions` in production to the reading sites you want to support.  
+- Add a `sites.js` file with domain-specific DOM rules to improve data extraction.
