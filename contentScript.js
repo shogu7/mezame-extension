@@ -1,100 +1,201 @@
-// Content Script - Injecté dans toutes les pages
-// Ce script détecte automatiquement les informations de manhwa/manga
 
 (function () {
     'use strict';
 
-    // Charger la configuration personnalisée si disponible
-    let customConfig = null;
 
-    // Initialisation
-    chrome.storage.local.get(['siteConfig'], (result) => {
-        if (result.siteConfig) {
-            customConfig = result.siteConfig;
-        }
+    let customConfig = null;
+    chrome.storage && chrome.storage.local && chrome.storage.local.get(['siteConfig'], (res) => {
+        if (res && res.siteConfig) customConfig = res.siteConfig;
     });
 
-    // Fonction principale de détection
+    function cleanTitle(title) {
+        if (!title) return '';
+        let cleaned = title;
+        cleaned = cleaned.replace(/(?:chapter|chapitre|ch|ep|episode)[\s.:_-]*\d+(?:\.\d+)?/ig, '');
+        cleaned = cleaned.replace(/[\u200B-\u200D\uFEFF]/g, '');
+        cleaned = cleaned.replace(/[\/_]+/g, ' ');
+        cleaned = cleaned.replace(/[^\p{L}\p{N}\s'\-]+/gu, ' ');
+        cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
+        return cleaned;
+    }
+
+    function extractChapterFromText(text) {
+        if (!text) return null;
+        const patterns = [
+            /chapter\s*(\d+(?:\.\d+)?)/i,
+            /ch\.?\s*(\d+(?:\.\d+)?)/i,
+            /chapitre\s*(\d+(?:\.\d+)?)/i,
+            /ep\.?\s*(\d+(?:\.\d+)?)/i,
+            /#\s*(\d+(?:\.\d+)?)/i,
+            /(?:^|\s)(\d{1,4})(?:$|\s)/
+        ];
+        for (const p of patterns) {
+            const m = text.match(p);
+            if (m && m[1]) return m[1];
+        }
+        return null;
+    }
+
+    function extractFromJsonLd() {
+        const result = { title: '', chapter: '' };
+        const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+        for (const script of scripts) {
+            try {
+                const data = JSON.parse(script.textContent);
+                if (!data) continue;
+                if (Array.isArray(data)) {
+                    for (const d of data) {
+                        if (d.name) result.title = result.title || d.name;
+                        if (d.issueNumber) result.chapter = result.chapter || String(d.issueNumber);
+                        if (d.isPartOf && d.isPartOf.name) result.title = result.title || d.isPartOf.name;
+                    }
+                } else {
+                    if (data.name) result.title = result.title || data.name;
+                    if (data.issueNumber) result.chapter = result.chapter || String(data.issueNumber);
+                    if (data.isPartOf && data.isPartOf.name) result.title = result.title || data.isPartOf.name;
+                }
+            } catch (e) {
+            }
+            if (result.title) break;
+        }
+        return result;
+    }
+
+    function detectByCommonSelectors() {
+        const result = { title: '', chapter: '' };
+        const titleSelectors = [
+            '.series-title', '.manga-title', '.manhwa-title', '.comic-title', '.webtoon-title',
+            '[class*="series-name"]', '[class*="manga-name"]', '[class*="manhwa-name"]', '[class*="comic-name"]',
+            '[data-selector="series-title"]', '.entry-title', '.subj', '.series-name'
+        ];
+        const chapterSelectors = [
+            '.chapter-title', '.chapter-number', '.current-chapter', '[class*="chapter"]', '[data-chapter]', '._episodeTitle', '.episode-title'
+        ];
+
+        for (const s of titleSelectors) {
+            const el = document.querySelector(s);
+            if (el && el.textContent && el.textContent.trim()) {
+                result.title = el.textContent.trim();
+                break;
+            }
+        }
+
+        for (const s of chapterSelectors) {
+            const el = document.querySelector(s);
+            if (!el) continue;
+            if (el.hasAttribute && el.hasAttribute('data-chapter')) {
+                result.chapter = el.getAttribute('data-chapter');
+            } else if (el.textContent) {
+                const c = extractChapterFromText(el.textContent);
+                if (c) result.chapter = c;
+            }
+            if (result.chapter) break;
+        }
+
+        return result;
+    }
+
+    function extractChapterFromUrl(url) {
+        if (!url) return null;
+        const patterns = [
+            /(?:chapter|chapitre|ch|ep)[^\d]*(\d+(?:\.\d+)?)/i,
+            /\/c\/(\d+(?:\.\d+)?)(?:\/|$)/i,
+            /\/episode[-_]?(\d+(?:\.\d+)?)/i,
+            /\/chapitre[-_]?(\d+(?:\.\d+)?)/i,
+            /\/(\d+)(?:\/|$)/
+        ];
+        for (const p of patterns) {
+            const m = url.match(p);
+            if (m && m[1]) return m[1];
+        }
+        return null;
+    }
+
+    function detectFromBreadcrumb() {
+        const result = { title: '', chapter: '' };
+        const selectors = ['.breadcrumb', '.breadcrumbs', '[class*="breadcrumb"]', 'nav[aria-label="breadcrumb"]', '[itemtype*="BreadcrumbList"]'];
+        for (const sel of selectors) {
+            const b = document.querySelector(sel);
+            if (!b) continue;
+            const items = b.querySelectorAll('li, a, span');
+            if (!items || items.length < 1) continue;
+            for (let i = 0; i < items.length; i++) {
+                const text = items[i].textContent.trim();
+                if (!result.title && text && !/\bhome\b/i.test(text)) {
+                    result.title = result.title || text;
+                }
+                const chap = extractChapterFromText(text);
+                if (chap) result.chapter = chap;
+            }
+            if (result.title) break;
+        }
+        return result;
+    }
+
     function detectManhwaInfo() {
         const hostname = window.location.hostname;
-        const result = {
-            title: '',
-            chapter: '',
-            url: window.location.href,
-            confidence: 'low',
-            manhwaId: null,
-            detectionMethod: []
-        };
+        const result = { title: '', chapter: '', url: window.location.href, confidence: 'low', manhwaId: null, detectionMethod: [] };
 
-        // 1. Essayer la configuration personnalisée par site
         if (customConfig && customConfig[hostname]) {
-            const siteConfig = customConfig[hostname];
-
-            if (siteConfig.titleSelector) {
-                const titleEl = document.querySelector(siteConfig.titleSelector);
-                if (titleEl) {
-                    result.title = titleEl.textContent.trim();
+            const cfg = customConfig[hostname];
+            if (cfg.titleSelector) {
+                const el = document.querySelector(cfg.titleSelector);
+                if (el && el.textContent) {
+                    result.title = el.textContent.trim();
                     result.confidence = 'high';
                     result.detectionMethod.push('custom-selector');
                 }
             }
-
-            if (siteConfig.chapterSelector) {
-                const chapterEl = document.querySelector(siteConfig.chapterSelector);
-                if (chapterEl) {
-                    result.chapter = extractChapterNumber(chapterEl.textContent);
-                    result.detectionMethod.push('custom-selector');
+            if (cfg.chapterSelector) {
+                const el = document.querySelector(cfg.chapterSelector);
+                if (el) {
+                    const chap = el.getAttribute && el.getAttribute('data-chapter') ? el.getAttribute('data-chapter') : extractChapterFromText(el.textContent || '');
+                    if (chap) {
+                        result.chapter = chap;
+                        result.detectionMethod.push('custom-selector');
+                    }
                 }
             }
         }
 
-        // 2. Détection par meta tags Open Graph
         if (!result.title) {
-            const ogTitle = document.querySelector('meta[property="og:title"]');
-            if (ogTitle && ogTitle.content) {
-                result.title = ogTitle.content.trim();
+            const og = document.querySelector('meta[property="og:title"]');
+            if (og && og.content) {
+                result.title = og.content.trim();
                 result.confidence = 'medium';
                 result.detectionMethod.push('og-title');
             }
         }
 
-        // 3. Détection par meta tags standard
         if (!result.title) {
-            const metaTitle = document.querySelector('meta[name="title"]');
-            if (metaTitle && metaTitle.content) {
-                result.title = metaTitle.content.trim();
+            const meta = document.querySelector('meta[name="title"]');
+            if (meta && meta.content) {
+                result.title = meta.content.trim();
                 result.confidence = 'medium';
                 result.detectionMethod.push('meta-title');
             }
         }
 
-        // 4. Détection par JSON-LD (Schema.org)
         if (!result.title) {
-            const jsonLd = extractFromJsonLd();
-            if (jsonLd.title) {
-                result.title = jsonLd.title;
-                result.confidence = 'high';
+            const json = extractFromJsonLd();
+            if (json.title) {
+                result.title = json.title;
                 result.detectionMethod.push('json-ld');
+                result.confidence = 'high';
             }
-            if (jsonLd.chapter && !result.chapter) {
-                result.chapter = jsonLd.chapter;
-            }
+            if (json.chapter && !result.chapter) result.chapter = json.chapter;
         }
 
-        // 5. Détection par sélecteurs CSS courants
         if (!result.title) {
-            const cssResult = detectByCommonSelectors();
-            if (cssResult.title) {
-                result.title = cssResult.title;
-                result.confidence = cssResult.confidence;
+            const css = detectByCommonSelectors();
+            if (css.title) {
+                result.title = css.title;
+                result.confidence = css.chapter ? 'high' : 'medium';
                 result.detectionMethod.push('css-selectors');
             }
-            if (cssResult.chapter && !result.chapter) {
-                result.chapter = cssResult.chapter;
-            }
+            if (css.chapter && !result.chapter) result.chapter = css.chapter;
         }
 
-        // 6. Détection par h1/h2
         if (!result.title) {
             const h1 = document.querySelector('h1');
             if (h1 && h1.textContent.trim()) {
@@ -111,293 +212,87 @@
             }
         }
 
-        // 7. Fallback sur document.title
         if (!result.title) {
-            result.title = document.title;
+            result.title = document.title || '';
             result.confidence = 'very-low';
             result.detectionMethod.push('document-title');
         }
 
-        // 8. Détection du chapitre dans l'URL
         if (!result.chapter) {
-            const urlChapter = extractChapterFromUrl(window.location.href);
-            if (urlChapter) {
-                result.chapter = urlChapter;
+            const urlChap = extractChapterFromUrl(window.location.href);
+            if (urlChap) {
+                result.chapter = urlChap;
                 result.confidence = result.confidence === 'low' ? 'medium' : result.confidence;
                 result.detectionMethod.push('url-pattern');
             }
         }
 
-        // 9. Détection du chapitre dans le titre
         if (!result.chapter) {
-            const chapterFromTitle = extractChapterFromText(result.title);
-            if (chapterFromTitle) {
-                result.chapter = chapterFromTitle;
-                // Nettoyer le titre
+            const fromTitle = extractChapterFromText(result.title);
+            if (fromTitle) {
+                result.chapter = fromTitle;
                 result.title = cleanTitle(result.title);
                 result.detectionMethod.push('title-pattern');
             }
         }
 
-        // 10. Recherche de breadcrumb
-        const breadcrumb = detectFromBreadcrumb();
-        if (breadcrumb.title && !result.title) {
-            result.title = breadcrumb.title;
-        }
-        if (breadcrumb.chapter && !result.chapter) {
-            result.chapter = breadcrumb.chapter;
-            result.detectionMethod.push('breadcrumb');
+        if (!result.chapter) {
+            const bc = detectFromBreadcrumb();
+            if (bc.chapter) {
+                result.chapter = bc.chapter;
+                result.detectionMethod.push('breadcrumb');
+            }
+            if (bc.title && !result.title) result.title = bc.title;
         }
 
+        result.title = cleanTitle(result.title);
         return result;
     }
 
-    // Extraire depuis JSON-LD
-    function extractFromJsonLd() {
-        const result = { title: '', chapter: '' };
-
-        try {
-            const scripts = document.querySelectorAll('script[type="application/ld+json"]');
-
-            for (const script of scripts) {
-                const data = JSON.parse(script.textContent);
-
-                // Gérer différents types de schema
-                if (data['@type'] === 'ComicIssue' || data['@type'] === 'Book' || data['@type'] === 'Article') {
-                    if (data.name) {
-                        result.title = data.name;
-                    }
-                    if (data.issueNumber) {
-                        result.chapter = String(data.issueNumber);
-                    }
-                }
-
-                // Vérifier dans isPartOf pour les séries
-                if (data.isPartOf && data.isPartOf.name) {
-                    result.title = data.isPartOf.name;
-                }
-
-                if (result.title) break;
-            }
-        } catch (e) {
-            // Ignorer les erreurs de parsing JSON
-        }
-
-        return result;
-    }
-
-    // Détection par sélecteurs CSS courants
-    function detectByCommonSelectors() {
-        const result = { title: '', chapter: '', confidence: 'medium' };
-
-        const titleSelectors = [
-            '.series-title',
-            '.manga-title',
-            '.manhwa-title',
-            '.comic-title',
-            '.webtoon-title',
-            '[class*="series-name"]',
-            '[class*="manga-name"]',
-            '[class*="manhwa-name"]',
-            '[class*="comic-name"]',
-            '[data-selector="series-title"]',
-            '.entry-title'
-        ];
-
-        const chapterSelectors = [
-            '.chapter-title',
-            '.chapter-number',
-            '.current-chapter',
-            '[class*="chapter"]',
-            '[data-chapter]'
-        ];
-
-        // Chercher le titre
-        for (const selector of titleSelectors) {
-            const element = document.querySelector(selector);
-            if (element && element.textContent.trim()) {
-                result.title = element.textContent.trim();
-                result.confidence = 'high';
-                break;
-            }
-        }
-
-        // Chercher le chapitre
-        for (const selector of chapterSelectors) {
-            const element = document.querySelector(selector);
-            if (element) {
-                if (element.hasAttribute('data-chapter')) {
-                    result.chapter = element.getAttribute('data-chapter');
-                } else {
-                    result.chapter = extractChapterNumber(element.textContent);
-                }
-                if (result.chapter) break;
-            }
-        }
-
-        return result;
-    }
-
-    // Extraire le chapitre depuis l'URL
-    function extractChapterFromUrl(url) {
-        const patterns = [
-            /chapter[-_]?(\d+(?:\.\d+)?)/i,
-            /ch[-_]?(\d+(?:\.\d+)?)/i,
-            /chapitre[-_]?(\d+(?:\.\d+)?)/i,
-            /c[-_](\d+(?:\.\d+)?)/i,
-            /ep[-_]?(\d+(?:\.\d+)?)/i,
-            /episode[-_]?(\d+(?:\.\d+)?)/i,
-            /\/(\d+)(?:\/|$)/
-        ];
-
-        for (const pattern of patterns) {
-            const match = url.match(pattern);
-            if (match && match[1]) {
-                return match[1];
-            }
-        }
-
-        return null;
-    }
-
-    // Extraire le chapitre depuis un texte
-    function extractChapterFromText(text) {
-        const patterns = [
-            /chapter\s*(\d+(?:\.\d+)?)/i,
-            /ch\.?\s*(\d+(?:\.\d+)?)/i,
-            /chapitre\s*(\d+(?:\.\d+)?)/i,
-            /#(\d+(?:\.\d+)?)/,
-            /ep\.?\s*(\d+(?:\.\d+)?)/i
-        ];
-
-        for (const pattern of patterns) {
-            const match = text.match(pattern);
-            if (match && match[1]) {
-                return match[1];
-            }
-        }
-
-        return null;
-    }
-
-    // Extraire juste le numéro de chapitre
-    function extractChapterNumber(text) {
-        const chapter = extractChapterFromText(text);
-        if (chapter) return chapter;
-
-        // Essayer d'extraire juste un nombre
-        const numberMatch = text.match(/\d+(?:\.\d+)?/);
-        if (numberMatch) {
-            return numberMatch[0];
-        }
-
-        return '';
-    }
-
-    // Nettoyer le titre (enlever les mentions de chapitre)
-    function cleanTitle(title) {
-        let cleaned = title;
-
-        // Enlever les patterns de chapitre
-        cleaned = cleaned.replace(/chapter\s*\d+(?:\.\d+)?/gi, '');
-        cleaned = cleaned.replace(/ch\.?\s*\d+(?:\.\d+)?/gi, '');
-        cleaned = cleaned.replace(/chapitre\s*\d+(?:\.\d+)?/gi, '');
-        cleaned = cleaned.replace(/ep\.?\s*\d+(?:\.\d+)?/gi, '');
-
-        // Enlever les tirets/traits en fin
-        cleaned = cleaned.replace(/[-–—:]+\s*$/, '');
-        cleaned = cleaned.replace(/^\s*[-–—:]+/, '');
-
-        // Enlever les espaces multiples
-        cleaned = cleaned.replace(/\s+/g, ' ');
-
-        return cleaned.trim();
-    }
-
-    // Détecter depuis le breadcrumb
-    function detectFromBreadcrumb() {
-        const result = { title: '', chapter: '' };
-
-        const breadcrumbSelectors = [
-            '.breadcrumb',
-            '.breadcrumbs',
-            '[class*="breadcrumb"]',
-            'nav[aria-label="breadcrumb"]',
-            '[role="navigation"] ol',
-            '[itemtype*="BreadcrumbList"]'
-        ];
-
-        for (const selector of breadcrumbSelectors) {
-            const breadcrumb = document.querySelector(selector);
-            if (breadcrumb) {
-                const items = breadcrumb.querySelectorAll('li, a, span');
-
-                if (items.length >= 2) {
-                    // Le titre est souvent l'avant-dernier élément
-                    const titleItem = items[items.length - 2];
-                    if (titleItem) {
-                        result.title = titleItem.textContent.trim();
-                    }
-
-                    // Le chapitre est souvent le dernier élément
-                    const chapterItem = items[items.length - 1];
-                    if (chapterItem) {
-                        result.chapter = extractChapterNumber(chapterItem.textContent);
-                    }
-                }
-
-                if (result.title) break;
-            }
-        }
-
-        return result;
-    }
-
-    // Écouter les messages du popup
     chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-        if (request.action === 'detectManhwa') {
+        if (request && request.action === 'detectManhwa') {
             const detected = detectManhwaInfo();
             sendResponse(detected);
         }
     });
 
-    // Envoyer automatiquement les infos détectées si la page change
-    let lastUrl = window.location.href;
+    (function observeUrlChanges() {
+        let lastUrl = location.href;
+        const notify = () => {
+            const detected = detectManhwaInfo();
+            try { chrome.runtime.sendMessage({ action: 'pageChanged', data: detected }); } catch (e) { /* ignore */ }
+        };
 
-    function checkForUrlChange() {
-        if (window.location.href !== lastUrl) {
-            lastUrl = window.location.href;
+        const _push = history.pushState;
+        history.pushState = function () {
+            _push.apply(this, arguments);
+            setTimeout(notify, 300);
+            return;
+        };
+        const _replace = history.replaceState;
+        history.replaceState = function () {
+            _replace.apply(this, arguments);
+            setTimeout(notify, 300);
+            return;
+        };
 
-            // Attendre que la page soit chargée
-            setTimeout(() => {
-                const detected = detectManhwaInfo();
-                chrome.runtime.sendMessage({
-                    action: 'pageChanged',
-                    data: detected
-                });
-            }, 1000);
-        }
-    }
 
-    // Observer les changements d'URL (pour les SPA)
-    setInterval(checkForUrlChange, 2000);
+        setInterval(() => {
+            if (location.href !== lastUrl) {
+                lastUrl = location.href;
+                setTimeout(notify, 500);
+            }
+        }, 1500);
 
-    // Observer les changements DOM pour les sites dynamiques
-    const observer = new MutationObserver((mutations) => {
-        // Réagir uniquement aux changements significatifs
-        const significantChange = mutations.some(mutation =>
-            mutation.addedNodes.length > 0 ||
-            mutation.removedNodes.length > 0
-        );
-
-        if (significantChange) {
-            checkForUrlChange();
-        }
-    });
-
-    observer.observe(document.body, {
-        childList: true,
-        subtree: true
-    });
+        const observer = new MutationObserver((mutations) => {
+            if (mutations.some(m => m.addedNodes.length > 0 || m.removedNodes.length > 0)) {
+                setTimeout(() => {
+                    if (location.href !== lastUrl) lastUrl = location.href;
+                    notify();
+                }, 400);
+            }
+        });
+        if (document.body) observer.observe(document.body, { childList: true, subtree: true });
+    })();
 
 })();

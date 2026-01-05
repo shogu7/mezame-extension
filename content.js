@@ -1,4 +1,4 @@
-// contentScript.js - page detection
+
 (function () {
     function detectManhwaInfo() {
         const result = { title: '', chapter: '', url: location.href, confidence: 'low' };
@@ -19,7 +19,6 @@
         }
     });
 
-    // optional: notify background when SPA url changes
     let lastUrl = location.href;
     setInterval(() => {
         if (location.href !== lastUrl) {
